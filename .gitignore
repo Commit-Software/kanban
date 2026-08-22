@@ -5,6 +5,8 @@ node_modules/
 dist/
 build/
 *.tsbuildinfo
+# API serves the built UI from here
+kanban-api/public/
 
 # Database
 *.db

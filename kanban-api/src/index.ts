@@ -72,6 +72,20 @@ app.use((_req, res, next) => {
   next();
 });
 
+// Production: reverse-proxy /api/* and /socket.io/* to the app itself.
+// The built UI talks to /api (in dev, the Vite proxy does this same rewrite).
+// We re-dispatch through the full app stack so all routes, middleware, and the
+// SPA fallback are preserved exactly as if the client had hit the app directly.
+app.use(/^\/api\/(.*)/, (req, res, next) => {
+  req.url = `/${req.params[0]}`;
+  app(req, res, next);
+});
+
+app.use('/socket.io', (req, res, next) => {
+  req.url = `/socket.io${req.url === '/socket.io' ? '' : req.url.slice('/socket.io'.length)}`;
+  app(req, res, next);
+});
+
 // Health check
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
