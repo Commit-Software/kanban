@@ -5,6 +5,7 @@ import confetti from 'canvas-confetti';
 import { COLUMNS } from './types';
 import type { Task, TaskStatus, Filters } from './types';
 import { api } from './api';
+import { useAuth } from './contexts/AuthContext';
 import { useSocket } from './useSocket';
 import { KanbanColumn } from './components/KanbanColumn';
 import { StatsBar } from './components/StatsBar';
@@ -16,6 +17,7 @@ import { HelpTooltip, HELP_CONTENT } from './components/HelpTooltip';
 import { PullToRefresh } from './components/PullToRefresh';
 
 function App() {
+  const { user } = useAuth();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -96,6 +98,14 @@ function App() {
       console.log('🔔 Task blocked:', task.title);
       setTasks(prev => prev.map(t => t.id === task.id ? task : t));
     },
+    'task:released': ({ task }) => {
+      console.log('🔔 Task released:', task.title);
+      setTasks(prev => prev.map(t => t.id === task.id ? task : t));
+    },
+    'tasks:released': () => {
+      // Server-side timeout sweep released task(s); refetch to resync
+      fetchTasks();
+    },
   });
 
   // Initial fetch only — WebSocket handles real-time updates
@@ -132,6 +142,17 @@ function App() {
       console.error('Failed to delete task:', err);
     }
   };
+
+  const handleReleaseTask = useCallback(async (taskId: string) => {
+    if (!user) return;
+    try {
+      await api.releaseTask(taskId, user.email);
+      fetchTasks();
+    } catch (err) {
+      console.error('Failed to release task:', err);
+      throw err;
+    }
+  }, [user, fetchTasks]);
 
   const handleDragEnd = async (event: DragEndEvent) => {
     const { active, over } = event;
@@ -308,6 +329,7 @@ function App() {
         onClose={() => setEditingTask(null)}
         onSave={handleUpdateTask}
         onDelete={handleDeleteTask}
+        onRelease={handleReleaseTask}
       />
 
       {/* Activity Feed panel */}

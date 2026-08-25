@@ -17,6 +17,8 @@ import {
   claimTask, 
   completeTask, 
   blockTask, 
+  releaseTask,
+  archiveColumn,
   handoffTask 
 } from '../services/tasks.js';
 import { emitTaskEvent } from '../index.js';
@@ -205,6 +207,21 @@ taskRoutes.post('/:id/handoff', async (req: Request<{ id: string }>, res: Respon
   });
 });
 
+// POST /tasks/:id/release - Release a claimed task back to ready
+taskRoutes.post('/:id/release', async (req: Request<{ id: string }>, res: Response) => {
+  const agentId = req.headers['x-agent-id'] as string;
+  if (!agentId) {
+    return res.status(401).json({ error: 'x-agent-id header required' });
+  }
+  
+  const result = await releaseTask(req.params.id, agentId);
+  if (!result.success) {
+    return res.status(409).json({ error: result.error });
+  }
+  emitTaskEvent('task:released', { task: result.task, agentId });
+  res.json({ task: result.task });
+});
+
 // POST /tasks/archive-column - Archive all tasks in a column (move to archived status)
 taskRoutes.post('/archive-column', async (req: Request, res: Response) => {
   const { status } = req.body;
@@ -212,7 +229,6 @@ taskRoutes.post('/archive-column', async (req: Request, res: Response) => {
     return res.status(400).json({ error: 'status is required' });
   }
   
-  const { archiveColumn } = await import('../services/tasks.js');
   const result = await archiveColumn(status);
   emitTaskEvent('tasks:archived', { status, count: result.count });
   res.json({ archived: result.count, status });

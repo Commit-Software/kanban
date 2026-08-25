@@ -79,7 +79,11 @@ export const generateTokens = (user: User): AuthTokens => {
     expiresIn: REFRESH_TOKEN_EXPIRY,
   });
 
-  return { accessToken, refreshToken };
+  return {
+    accessToken,
+    refreshToken,
+    accessTokenExpiresIn: ACCESS_TOKEN_EXPIRY_SECONDS,
+  };
 };
 
 export const verifyAccessToken = (token: string): { valid: boolean; payload?: JwtPayload; error?: string } => {

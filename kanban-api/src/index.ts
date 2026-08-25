@@ -15,6 +15,7 @@ import { agentRoutes } from './routes/agents.js';
 import { authRoutes } from './routes/auth.js';
 import { userRoutes } from './routes/users.js';
 import { verifyAccessToken } from './services/auth.js';
+import { releaseTimedOutTasks } from './services/tasks.js';
 
 const app = express();
 const httpServer = createServer(app);
@@ -131,6 +132,20 @@ const start = async () => {
     console.log(`🚀 Kanban API running on http://localhost:${PORT}`);
     console.log(`🔌 WebSocket server ready`);
   });
+
+  // Periodically release in-progress tasks that are past their timeout
+  const releaseInterval = setInterval(async () => {
+    try {
+      const released = await releaseTimedOutTasks();
+      if (released > 0) {
+        console.log(`⏰ Released ${released} timed-out task(s) back to ready`);
+        emitTaskEvent('tasks:released', { count: released });
+      }
+    } catch (err) {
+      console.error('Error releasing timed-out tasks:', err);
+    }
+  }, 60_000);
+  releaseInterval.unref();
 };
 
 start().catch(console.error);

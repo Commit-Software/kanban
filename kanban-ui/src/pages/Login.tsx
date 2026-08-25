@@ -3,7 +3,7 @@ import { Navigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 
 export default function Login() {
-  const { login, isAuthenticated, isLoading, setupRequired } = useAuth();
+  const { login, isAuthenticated, isLoading, setupRequired, sessionExpired } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -49,6 +49,11 @@ export default function Login() {
         </div>
 
         <form onSubmit={handleSubmit} className="bg-gray-900 rounded-lg p-6 border border-gray-800">
+          {sessionExpired && (
+            <div className="mb-4 p-3 bg-amber-900/50 border border-amber-700 rounded-lg text-amber-200 text-sm">
+              Your session expired. Please sign in again.
+            </div>
+          )}
           {error && (
             <div className="mb-4 p-3 bg-red-900/50 border border-red-700 rounded-lg text-red-200 text-sm">
               {error}

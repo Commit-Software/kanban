@@ -74,6 +74,12 @@ describe('generateTokens / verifyAccessToken / verifyRefreshToken', () => {
     expect(tokens.accessToken).not.toBe(tokens.refreshToken);
   });
 
+  it('should report access token expiry in seconds', () => {
+    const tokens = generateTokens(mockUser);
+
+    expect(tokens.accessTokenExpiresIn).toBe(60 * 60);
+  });
+
   it('should verify a valid access token', () => {
     const tokens = generateTokens(mockUser);
     const result = verifyAccessToken(tokens.accessToken);

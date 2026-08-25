@@ -262,6 +262,19 @@ export const api = {
     return res.json();
   },
 
+  async releaseTask(id: string, agentId: string): Promise<{ task: Task }> {
+    const res = await authFetch(`${API_BASE}/tasks/${id}/release`, {
+      method: 'POST',
+      headers: { 'x-agent-id': agentId },
+      body: JSON.stringify({}),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Failed to release task');
+    }
+    return res.json();
+  },
+
   async completeTask(id: string, agentId: string, output?: unknown): Promise<{ task: Task }> {
     const res = await authFetch(`${API_BASE}/tasks/${id}/complete`, {
       method: 'POST',

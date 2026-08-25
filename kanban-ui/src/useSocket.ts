@@ -27,11 +27,17 @@ interface TaskEvents {
   'task:claimed': (data: { task: Task; agentId: string }) => void;
   'task:completed': (data: { task: Task; agentId: string }) => void;
   'task:blocked': (data: { task: Task; agentId: string; reason: string }) => void;
+  'task:released': (data: { task: Task }) => void;
+  'tasks:released': (data: { count: number }) => void;
 }
 
 export function useSocket(handlers: Partial<TaskEvents>) {
   const socketRef = useRef<Socket | null>(null);
   const handlersRef = useRef(handlers);
+  const lastTokenRef = useRef<string | null>(getAccessToken());
+  const createSocketRef = useRef<() => Socket>(() => {
+    throw new Error('createSocket not initialized');
+  });
   const [connected, setConnected] = useState(false);
   
   useEffect(() => {
@@ -45,6 +51,7 @@ export function useSocket(handlers: Partial<TaskEvents>) {
     }
 
     const token = getAccessToken();
+    lastTokenRef.current = token;
     
     const socket = io(API_URL, {
       transports: ['websocket', 'polling'],
@@ -66,6 +73,17 @@ export function useSocket(handlers: Partial<TaskEvents>) {
     socket.on('connect_error', (error) => {
       console.error('🔌 WebSocket connection error:', error.message);
       setConnected(false);
+
+      // The server rejects the handshake when the access token is
+      // missing or expired. If the token changed since we connected
+      // (e.g. after a refresh), reconnect with the new one instead of
+      // looping on the stale token.
+      const currentToken = getAccessToken();
+      if (currentToken !== lastTokenRef.current) {
+        lastTokenRef.current = currentToken;
+        socket.disconnect();
+        createSocketRef.current();
+      }
     });
 
     const events: (keyof TaskEvents)[] = [
@@ -75,6 +93,8 @@ export function useSocket(handlers: Partial<TaskEvents>) {
       'task:claimed',
       'task:completed',
       'task:blocked',
+      'task:released',
+      'tasks:released',
     ];
 
     events.forEach((event) => {
@@ -88,6 +108,10 @@ export function useSocket(handlers: Partial<TaskEvents>) {
 
     return socket;
   }, []);
+
+  useEffect(() => {
+    createSocketRef.current = createSocket;
+  }, [createSocket]);
 
   const reconnect = useCallback(() => {
     createSocket();
