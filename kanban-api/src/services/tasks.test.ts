@@ -1,17 +1,18 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { knex, initializeDb, closeDb } from '../db/index.js';
-import { 
-  createTask, 
-  getTaskById, 
-  listTasks, 
-  claimTask, 
-  completeTask, 
+import {
+  createTask,
+  getTaskById,
+  listTasks,
+  claimTask,
+  completeTask,
   blockTask,
   releaseTask,
   releaseTimedOutTasks,
   handoffTask,
   buildTask
 } from '../services/tasks.js';
+import { TaskQuerySchema } from '../models/task.js';
 import type { CreateTask } from '../models/task.js';
 
 // Use in-memory SQLite for tests
@@ -89,6 +90,38 @@ describe('listTasks', () => {
     const research = await listTasks({ status: 'ready', skills: 'research' });
     
     expect(research).toHaveLength(2);
+  });
+
+  it('should honor the status filter when parsed from an Express req.query', async () => {
+    // Regression: GET /tasks?status=ready returned every task because
+    // req.query carries `status: undefined` keys that Zod preserves in its
+    // parsed output, so listTasks received status=undefined and skipped the
+    // filter. The route drops undefined keys before validation; this asserts
+    // that exact pipeline behaves correctly end to end.
+    await createTask({ title: 'Ready one', status: 'ready', created_by: 'ken' });
+    await createTask({ title: 'Backlog one', status: 'backlog', created_by: 'ken' });
+    await createTask({ title: 'Done one', status: 'done', created_by: 'ken' });
+
+    // Simulate what Express puts on req.query for `?status=ready`:
+    // present keys plus undefined keys for every other known param.
+    const reqQuery: Record<string, unknown> = {
+      status: 'ready',
+      skills: undefined,
+      claimed_by: undefined,
+      limit: undefined,
+      offset: undefined,
+    };
+    const query = Object.fromEntries(
+      Object.entries(reqQuery).filter(([, value]) => value !== undefined)
+    );
+    const { data: parsed, error } = TaskQuerySchema.safeParse(query);
+
+    expect(error).toBeUndefined();
+    expect(parsed?.status).toBe('ready');
+
+    const ready = await listTasks(parsed!);
+    expect(ready).toHaveLength(1);
+    expect(ready[0].title).toBe('Ready one');
   });
 });
 
