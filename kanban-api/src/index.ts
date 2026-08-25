@@ -77,13 +77,20 @@ app.use((_req, res, next) => {
 // The built UI talks to /api (in dev, the Vite proxy does this same rewrite).
 // We re-dispatch through the full app stack so all routes, middleware, and the
 // SPA fallback are preserved exactly as if the client had hit the app directly.
+// Query strings must be carried over when re-dispatching: req.url includes
+// them, but rewriting to the bare path drops them (e.g. /api/tasks?status=ready
+// would become /tasks and the filter would be silently lost).
+const keepQuery = (path: string, req: import('express').Request): string => {
+  const qIdx = req.url.indexOf('?');
+  return qIdx === -1 ? path : `${path}${req.url.slice(qIdx)}`;
+};
 app.use(/^\/api\/(.*)/, (req, res, next) => {
-  req.url = `/${req.params[0]}`;
+  req.url = keepQuery(`/${req.params[0]}`, req);
   app(req, res, next);
 });
 
 app.use('/socket.io', (req, res, next) => {
-  req.url = `/socket.io${req.url === '/socket.io' ? '' : req.url.slice('/socket.io'.length)}`;
+  req.url = keepQuery(`/socket.io${req.url === '/socket.io' ? '' : req.url.slice('/socket.io'.length)}`, req);
   app(req, res, next);
 });
 
