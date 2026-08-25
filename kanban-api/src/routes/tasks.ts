@@ -43,12 +43,18 @@ const handleValidation = <T>(schema: { parse: (data: unknown) => T }, data: unkn
 
 // GET /tasks - List tasks with filters
 taskRoutes.get('/', async (req: Request, res: Response) => {
-  const { data: query, error } = handleValidation(TaskQuerySchema, req.query);
+  // Drop undefined keys so Zod applies its defaults; passing
+  // req.query through as-is leaves `status: undefined` present in the
+  // parsed output, which silently skips the status filter.
+  const query = Object.fromEntries(
+    Object.entries(req.query).filter(([, value]) => value !== undefined)
+  );
+  const { data: taskQuery, error } = handleValidation(TaskQuerySchema, query);
   if (error) {
     return res.status(400).json({ error });
   }
   
-  let tasks = await listTasks(query!);
+  let tasks = await listTasks(taskQuery!);
   
   if (req.user!.role !== 'admin') {
     tasks = tasks.filter(t => t.created_by === req.user!.id);
