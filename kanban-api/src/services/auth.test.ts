@@ -195,6 +195,38 @@ describe('login', () => {
     expect(storedTokens).toHaveLength(1);
     expect(storedTokens[0].token_hash).toBeDefined();
   });
+
+  it('should issue a 30-day refresh token when rememberMe is true', async () => {
+    const result = await login('user@example.com', 'correctPassword', true);
+    expect(result.success).toBe(true);
+
+    const storedTokens = await knex('refresh_tokens')
+      .where({ user_id: result.user!.id })
+      .select();
+
+    expect(storedTokens).toHaveLength(1);
+    const expiresAt = new Date(storedTokens[0].expires_at).getTime();
+    const expectedMin = Date.now() + 29 * 24 * 60 * 60 * 1000;
+    const expectedMax = Date.now() + 31 * 24 * 60 * 60 * 1000;
+    expect(expiresAt).toBeGreaterThan(expectedMin);
+    expect(expiresAt).toBeLessThan(expectedMax);
+  });
+
+  it('should issue a 7-day refresh token when rememberMe is false', async () => {
+    const result = await login('user@example.com', 'correctPassword', false);
+    expect(result.success).toBe(true);
+
+    const storedTokens = await knex('refresh_tokens')
+      .where({ user_id: result.user!.id })
+      .select();
+
+    expect(storedTokens).toHaveLength(1);
+    const expiresAt = new Date(storedTokens[0].expires_at).getTime();
+    const expectedMin = Date.now() + 6 * 24 * 60 * 60 * 1000;
+    const expectedMax = Date.now() + 8 * 24 * 60 * 60 * 1000;
+    expect(expiresAt).toBeGreaterThan(expectedMin);
+    expect(expiresAt).toBeLessThan(expectedMax);
+  });
 });
 
 describe('refreshTokens', () => {

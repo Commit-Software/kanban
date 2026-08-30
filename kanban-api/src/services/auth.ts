@@ -7,8 +7,10 @@ import type { User, UserWithPasswordHash, AuthTokens, JwtPayload } from '../mode
 const BCRYPT_COST = 12;
 const ACCESS_TOKEN_EXPIRY = '1h';
 const REFRESH_TOKEN_EXPIRY = '7d';
+const REMEMBER_ME_EXPIRY = '30d';
 const ACCESS_TOKEN_EXPIRY_SECONDS = 60 * 60;
 const REFRESH_TOKEN_EXPIRY_SECONDS = 7 * 24 * 60 * 60;
+const REMEMBER_ME_EXPIRY_SECONDS = 30 * 24 * 60 * 60;
 
 const getJwtSecret = (): string => {
   const secret = process.env.JWT_SECRET;
@@ -57,7 +59,7 @@ export const verifyToken = async (token: string, hash: string): Promise<boolean>
   return bcrypt.compare(sha256(token), hash);
 };
 
-export const generateTokens = (user: User): AuthTokens => {
+export const generateTokens = (user: User, rememberMe = false): AuthTokens => {
   const { jwtSecret, jwtRefreshSecret } = getSecrets();
   
   const payload = {
@@ -76,7 +78,7 @@ export const generateTokens = (user: User): AuthTokens => {
   };
 
   const refreshToken = jwt.sign(refreshPayload, jwtRefreshSecret, {
-    expiresIn: REFRESH_TOKEN_EXPIRY,
+    expiresIn: rememberMe ? REMEMBER_ME_EXPIRY : REFRESH_TOKEN_EXPIRY,
   });
 
   return {
@@ -132,7 +134,8 @@ export const isSetupRequired = async (): Promise<boolean> => {
 
 export const login = async (
   email: string,
-  password: string
+  password: string,
+  rememberMe = false
 ): Promise<{ success: boolean; user?: User; tokens?: AuthTokens; error?: string }> => {
   const user = await knex('users').where({ email }).first() as UserWithPasswordHash | undefined;
   
@@ -146,10 +149,11 @@ export const login = async (
   }
 
   const safeUser = stripPasswordHash(user);
-  const tokens = generateTokens(safeUser);
+  const tokens = generateTokens(safeUser, rememberMe);
 
   const now = new Date().toISOString();
-  const expiresAt = new Date(Date.now() + REFRESH_TOKEN_EXPIRY_SECONDS * 1000).toISOString();
+  const expirySeconds = rememberMe ? REMEMBER_ME_EXPIRY_SECONDS : REFRESH_TOKEN_EXPIRY_SECONDS;
+  const expiresAt = new Date(Date.now() + expirySeconds * 1000).toISOString();
   const tokenHash = await hashToken(tokens.refreshToken);
 
   await knex('refresh_tokens').insert({

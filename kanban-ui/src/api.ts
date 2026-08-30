@@ -116,11 +116,11 @@ export const api = {
     return data;
   },
 
-  async login(email: string, password: string): Promise<{ user: User; tokens: AuthTokens }> {
+  async login(email: string, password: string, rememberMe = false): Promise<{ user: User; tokens: AuthTokens }> {
     const res = await fetch(`${API_BASE}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, rememberMe }),
     });
     if (!res.ok) {
       const err = await res.json();

@@ -8,7 +8,7 @@ interface AuthContextType {
   isLoading: boolean;
   setupRequired: boolean;
   sessionExpired: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string, rememberMe?: boolean) => Promise<void>;
   logout: () => Promise<void>;
   setup: (email: string, password: string) => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -98,8 +98,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     initialize();
   }, [refreshUser]);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const { user, tokens } = await api.login(email, password);
+  const login = useCallback(async (email: string, password: string, rememberMe = false) => {
+    const { user, tokens } = await api.login(email, password, rememberMe);
     setUser(user);
     setSetupRequired(false);
     setSessionExpired(false);

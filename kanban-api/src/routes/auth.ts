@@ -43,7 +43,7 @@ authRoutes.post('/login', async (req: Request, res: Response) => {
     return res.status(400).json({ error });
   }
 
-  const result = await login(input!.email, input!.password);
+  const result = await login(input!.email, input!.password, Boolean(req.body.rememberMe));
   if (!result.success) {
     return res.status(401).json({ error: result.error });
   }
