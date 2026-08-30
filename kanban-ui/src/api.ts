@@ -116,11 +116,11 @@ export const api = {
     return data;
   },
 
-  async login(email: string, password: string): Promise<{ user: User; tokens: AuthTokens }> {
+  async login(email: string, password: string, rememberMe = false): Promise<{ user: User; tokens: AuthTokens }> {
     const res = await fetch(`${API_BASE}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, rememberMe }),
     });
     if (!res.ok) {
       const err = await res.json();
@@ -258,6 +258,19 @@ export const api = {
     if (!res.ok) {
       const err = await res.json();
       throw new Error(err.error || 'Failed to claim task');
+    }
+    return res.json();
+  },
+
+  async releaseTask(id: string, agentId: string): Promise<{ task: Task }> {
+    const res = await authFetch(`${API_BASE}/tasks/${id}/release`, {
+      method: 'POST',
+      headers: { 'x-agent-id': agentId },
+      body: JSON.stringify({}),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Failed to release task');
     }
     return res.json();
   },

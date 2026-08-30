@@ -17,6 +17,8 @@ import {
   claimTask, 
   completeTask, 
   blockTask, 
+  releaseTask,
+  archiveColumn,
   handoffTask 
 } from '../services/tasks.js';
 import { emitTaskEvent } from '../index.js';
@@ -41,12 +43,18 @@ const handleValidation = <T>(schema: { parse: (data: unknown) => T }, data: unkn
 
 // GET /tasks - List tasks with filters
 taskRoutes.get('/', async (req: Request, res: Response) => {
-  const { data: query, error } = handleValidation(TaskQuerySchema, req.query);
+  // Drop undefined keys so Zod applies its defaults; passing
+  // req.query through as-is leaves `status: undefined` present in the
+  // parsed output, which silently skips the status filter.
+  const query = Object.fromEntries(
+    Object.entries(req.query).filter(([, value]) => value !== undefined)
+  );
+  const { data: taskQuery, error } = handleValidation(TaskQuerySchema, query);
   if (error) {
     return res.status(400).json({ error });
   }
   
-  let tasks = await listTasks(query!);
+  let tasks = await listTasks(taskQuery!);
   
   if (req.user!.role !== 'admin') {
     tasks = tasks.filter(t => t.created_by === req.user!.id);
@@ -205,6 +213,21 @@ taskRoutes.post('/:id/handoff', async (req: Request<{ id: string }>, res: Respon
   });
 });
 
+// POST /tasks/:id/release - Release a claimed task back to ready
+taskRoutes.post('/:id/release', async (req: Request<{ id: string }>, res: Response) => {
+  const agentId = req.headers['x-agent-id'] as string;
+  if (!agentId) {
+    return res.status(401).json({ error: 'x-agent-id header required' });
+  }
+  
+  const result = await releaseTask(req.params.id, agentId);
+  if (!result.success) {
+    return res.status(409).json({ error: result.error });
+  }
+  emitTaskEvent('task:released', { task: result.task, agentId });
+  res.json({ task: result.task });
+});
+
 // POST /tasks/archive-column - Archive all tasks in a column (move to archived status)
 taskRoutes.post('/archive-column', async (req: Request, res: Response) => {
   const { status } = req.body;
@@ -212,7 +235,6 @@ taskRoutes.post('/archive-column', async (req: Request, res: Response) => {
     return res.status(400).json({ error: 'status is required' });
   }
   
-  const { archiveColumn } = await import('../services/tasks.js');
   const result = await archiveColumn(status);
   emitTaskEvent('tasks:archived', { status, count: result.count });
   res.json({ archived: result.count, status });

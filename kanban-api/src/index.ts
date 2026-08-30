@@ -15,6 +15,7 @@ import { agentRoutes } from './routes/agents.js';
 import { authRoutes } from './routes/auth.js';
 import { userRoutes } from './routes/users.js';
 import { verifyAccessToken } from './services/auth.js';
+import { releaseTimedOutTasks } from './services/tasks.js';
 
 const app = express();
 const httpServer = createServer(app);
@@ -76,13 +77,20 @@ app.use((_req, res, next) => {
 // The built UI talks to /api (in dev, the Vite proxy does this same rewrite).
 // We re-dispatch through the full app stack so all routes, middleware, and the
 // SPA fallback are preserved exactly as if the client had hit the app directly.
+// Query strings must be carried over when re-dispatching: req.url includes
+// them, but rewriting to the bare path drops them (e.g. /api/tasks?status=ready
+// would become /tasks and the filter would be silently lost).
+const keepQuery = (path: string, req: import('express').Request): string => {
+  const qIdx = req.url.indexOf('?');
+  return qIdx === -1 ? path : `${path}${req.url.slice(qIdx)}`;
+};
 app.use(/^\/api\/(.*)/, (req, res, next) => {
-  req.url = `/${req.params[0]}`;
+  req.url = keepQuery(`/${req.params[0]}`, req);
   app(req, res, next);
 });
 
 app.use('/socket.io', (req, res, next) => {
-  req.url = `/socket.io${req.url === '/socket.io' ? '' : req.url.slice('/socket.io'.length)}`;
+  req.url = keepQuery(`/socket.io${req.url === '/socket.io' ? '' : req.url.slice('/socket.io'.length)}`, req);
   app(req, res, next);
 });
 
@@ -131,6 +139,20 @@ const start = async () => {
     console.log(`🚀 Kanban API running on http://localhost:${PORT}`);
     console.log(`🔌 WebSocket server ready`);
   });
+
+  // Periodically release in-progress tasks that are past their timeout
+  const releaseInterval = setInterval(async () => {
+    try {
+      const released = await releaseTimedOutTasks();
+      if (released > 0) {
+        console.log(`⏰ Released ${released} timed-out task(s) back to ready`);
+        emitTaskEvent('tasks:released', { count: released });
+      }
+    } catch (err) {
+      console.error('Error releasing timed-out tasks:', err);
+    }
+  }, 60_000);
+  releaseInterval.unref();
 };
 
 start().catch(console.error);

@@ -56,6 +56,7 @@ export type SetupRequest = z.infer<typeof SetupRequestSchema>;
 export const AuthTokensSchema = z.object({
   accessToken: z.string(),
   refreshToken: z.string(),
+  accessTokenExpiresIn: z.number().int().positive(),
 });
 
 export type AuthTokens = z.infer<typeof AuthTokensSchema>;

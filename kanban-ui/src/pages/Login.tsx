@@ -3,11 +3,12 @@ import { Navigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 
 export default function Login() {
-  const { login, isAuthenticated, isLoading, setupRequired } = useAuth();
+  const { login, isAuthenticated, isLoading, setupRequired, sessionExpired } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
 
   if (isLoading) {
     return (
@@ -31,7 +32,7 @@ export default function Login() {
     setSubmitting(true);
 
     try {
-      await login(email, password);
+      await login(email, password, rememberMe);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed');
     } finally {
@@ -49,6 +50,11 @@ export default function Login() {
         </div>
 
         <form onSubmit={handleSubmit} className="bg-gray-900 rounded-lg p-6 border border-gray-800">
+          {sessionExpired && (
+            <div className="mb-4 p-3 bg-amber-900/50 border border-amber-700 rounded-lg text-amber-200 text-sm">
+              Your session expired. Please sign in again.
+            </div>
+          )}
           {error && (
             <div className="mb-4 p-3 bg-red-900/50 border border-red-700 rounded-lg text-red-200 text-sm">
               {error}
@@ -85,6 +91,19 @@ export default function Login() {
               className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-pink-500 focus:border-transparent"
               placeholder="••••••••"
             />
+          </div>
+
+          <div className="mb-6 flex items-center justify-between">
+            <label htmlFor="rememberMe" className="flex items-center gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                id="rememberMe"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
+                className="h-4 w-4 rounded border-gray-600 bg-gray-800 text-pink-600 focus:ring-2 focus:ring-pink-500 focus:ring-offset-gray-900 focus:border-transparent"
+              />
+              <span className="text-sm text-gray-300">Remember me for 30 days</span>
+            </label>
           </div>
 
           <button

@@ -333,6 +333,41 @@ export const releaseTimedOutTasks = async (): Promise<number> => {
   return released;
 };
 
+// Release a specific in-progress task back to ready (manual release)
+export const releaseTask = async (taskId: string, agentId: string): Promise<{ success: boolean; task?: Task; error?: string }> => {
+  const now = new Date().toISOString();
+  
+  const updated = await knex('tasks')
+    .where({ id: taskId, status: 'in_progress' })
+    .update({
+      status: 'ready',
+      claimed_by: null,
+      claimed_at: null,
+      updated_at: now,
+    });
+  
+  if (updated === 0) {
+    const existing = await getTaskById(taskId);
+    if (!existing) {
+      return { success: false, error: 'Task not found' };
+    }
+    if (existing.status !== 'in_progress') {
+      return { success: false, error: `Task is not in progress (status: ${existing.status})` };
+    }
+    return { success: false, error: 'Failed to release task' };
+  }
+  
+  const task = await getTaskById(taskId);
+  
+  // Log activity for manual release
+  await logActivity('task_released', agentId, taskId, task!.title, {
+    reason: 'manual',
+    previous_agent: task!.claimed_by,
+  });
+  
+  return { success: true, task: task! };
+};
+
 // Archive all tasks in a column (move to 'archived' status)
 export const archiveColumn = async (status: string): Promise<{ count: number }> => {
   const now = new Date().toISOString();

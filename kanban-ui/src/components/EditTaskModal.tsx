@@ -15,9 +15,10 @@ interface EditTaskModalProps {
     due_date?: string | null;
   }) => void;
   onDelete: (taskId: string) => void;
+  onRelease?: (taskId: string) => void;
 }
 
-export function EditTaskModal({ task, isOpen, onClose, onSave, onDelete }: EditTaskModalProps) {
+export function EditTaskModal({ task, isOpen, onClose, onSave, onDelete, onRelease }: EditTaskModalProps) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [status, setStatus] = useState<TaskStatus>('backlog');
@@ -25,6 +26,8 @@ export function EditTaskModal({ task, isOpen, onClose, onSave, onDelete }: EditT
   const [skills, setSkills] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showReleaseConfirm, setShowReleaseConfirm] = useState(false);
+  const [releasing, setReleasing] = useState(false);
 
   // Sync form state from task prop
   const syncFromTask = useCallback((t: Task) => {
@@ -35,6 +38,8 @@ export function EditTaskModal({ task, isOpen, onClose, onSave, onDelete }: EditT
     setSkills(t.skills_required.join(', '));
     setDueDate(t.due_date || '');
     setShowDeleteConfirm(false);
+    setShowReleaseConfirm(false);
+    setReleasing(false);
   }, []);
 
   // Update form when task changes
@@ -63,6 +68,17 @@ export function EditTaskModal({ task, isOpen, onClose, onSave, onDelete }: EditT
     if (!task) return;
     onDelete(task.id);
     onClose();
+  };
+
+  const handleRelease = async () => {
+    if (!task || !onRelease || releasing) return;
+    setReleasing(true);
+    try {
+      await onRelease(task.id);
+      onClose();
+    } finally {
+      setReleasing(false);
+    }
   };
 
   if (!isOpen || !task) return null;
@@ -212,7 +228,7 @@ export function EditTaskModal({ task, isOpen, onClose, onSave, onDelete }: EditT
           </div>
 
           <div className="flex gap-3 pt-2">
-            {!showDeleteConfirm ? (
+            {!showDeleteConfirm && !showReleaseConfirm ? (
               <>
                 <button
                   type="button"
@@ -221,6 +237,15 @@ export function EditTaskModal({ task, isOpen, onClose, onSave, onDelete }: EditT
                 >
                   Delete
                 </button>
+                {task.status === 'in_progress' && onRelease && (
+                  <button
+                    type="button"
+                    onClick={() => setShowReleaseConfirm(true)}
+                    className="bg-amber-900 hover:bg-amber-800 text-amber-300 px-3 md:px-4 py-3 md:py-2 rounded-lg transition-colors text-sm"
+                  >
+                    Release
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={onClose}
@@ -233,6 +258,27 @@ export function EditTaskModal({ task, isOpen, onClose, onSave, onDelete }: EditT
                   className="flex-1 bg-pink-600 hover:bg-pink-500 text-white py-3 md:py-2 rounded-lg transition-colors"
                 >
                   Save
+                </button>
+              </>
+            ) : showReleaseConfirm ? (
+              <>
+                <span className="text-amber-400 text-sm flex items-center">
+                  Release back to Ready?
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowReleaseConfirm(false)}
+                  className="flex-1 bg-gray-700 hover:bg-gray-600 text-white py-3 md:py-2 rounded-lg transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRelease}
+                  disabled={releasing}
+                  className="flex-1 bg-amber-600 hover:bg-amber-500 disabled:bg-amber-800 disabled:cursor-not-allowed text-white py-3 md:py-2 rounded-lg transition-colors"
+                >
+                  {releasing ? 'Releasing...' : 'Yes, Release'}
                 </button>
               </>
             ) : (
